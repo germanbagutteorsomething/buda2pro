@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.cmfbuds.Controller</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>CMF Buds Desktop</name>
+  <summary>Native Libadwaita controller for CMF Buds 2 on Linux</summary>
+  <description>
+    <p>
+      Control your CMF Buds 2 directly from GNOME and Linux desktops using a clean
+      GTK4 and Libadwaita interface with native StatusNotifierItem system tray integration.
+    </p>
+    <ul>
+      <li>Live battery monitoring for left earbud, right earbud, and charging case</li>
+      <li>48 dB Hybrid ANC, Transparency, Adaptive ANC, and Off toggles</li>
+      <li>Dirac Opteo presets, 3-band graphic EQ, Ultra Bass (Levels 1-5), and Spatial Audio</li>
+      <li>Customizable touch gestures, Low Latency mode, In-Ear Detection, Dual Connection, and Find My Earbuds</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.cmfbuds.Controller.desktop</launchable>
+  <releases>
+    <release version="1.0.0" date="2026-12-15"/>
+  </releases>
+</component>

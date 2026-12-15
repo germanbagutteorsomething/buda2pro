@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="io.github.cmfbuds.Controller" path="/io/github/cmfbuds/Controller/">
+    <key name="start-in-background" type="b">
+      <default>false</default>
+      <summary>Start minimized to the GNOME system tray</summary>
+    </key>
+    <key name="last-mac-address" type="s">
+      <default>""</default>
+      <summary>Last connected Bluetooth MAC address</summary>
+    </key>
+  </schema>
+</schemalist>

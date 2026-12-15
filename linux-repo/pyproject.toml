@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cmf-buds-desktop"
+version = "1.0.0"
+description = "GTK4 + Libadwaita controller for CMF Buds 2 with GNOME tray integration"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+  "PyGObject>=3.46.0",
+  "pycairo>=1.25.0",
+]
+
+[project.scripts]
+cmf-buds-desktop = "cmf_buds_desktop.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["cmf_buds_desktop*"]

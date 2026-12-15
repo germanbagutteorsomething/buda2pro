@@ -1,0 +1,6 @@
+{
+  "name": "CMF Buds Desktop — Linux GTK4 & Libadwaita Suite",
+  "description": "Linux GTK4 + Libadwaita companion app, GNOME tray integration, AppImage builder, and GitHub Actions release suite for CMF Buds 2.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

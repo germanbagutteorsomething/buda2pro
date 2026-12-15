@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=CMF Buds Desktop
+GenericName=Earbuds Controller
+Comment=Control CMF Buds 2 ANC, EQ, Ultra Bass, Spatial Audio, and gestures
+Exec=cmf-buds-desktop
+Icon=io.github.cmfbuds.Controller
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Settings;GTK;
+Keywords=CMF;Nothing;Buds;Bluetooth;ANC;Equalizer;Headphones;
+StartupNotify=true
+X-GNOME-UsesNotifications=true
