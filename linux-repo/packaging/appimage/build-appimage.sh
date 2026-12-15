@@ -11,6 +11,8 @@ mkdir -p \
   "$APPDIR/usr/bin" \
   "$APPDIR/usr/lib/python3/dist-packages" \
   "$APPDIR/usr/lib/x86_64-linux-gnu/girepository-1.0" \
+  "$APPDIR/usr/lib/gdk-pixbuf-2.0/loaders" \
+  "$APPDIR/usr/lib/gio/modules" \
   "$APPDIR/usr/share/cmf-buds-desktop" \
   "$APPDIR/usr/share/applications" \
   "$APPDIR/usr/share/metainfo" \
@@ -63,7 +65,6 @@ if [ ! -f linuxdeploy-plugin-gtk.sh ]; then
   chmod +x linuxdeploy-plugin-gtk.sh
 fi
 
-# Collect PyGObject & GI C libraries so linuxdeploy bundles GTK4 + Libadwaita deps
 LIB_FLAGS=()
 for lib in \
   /usr/lib/x86_64-linux-gnu/libgtk-4.so.1 \

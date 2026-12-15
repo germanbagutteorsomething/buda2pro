@@ -1,4 +1,9 @@
-"""BlueZ D-Bus discovery and RFCOMM socket transport for CMF Buds 2."""
+"""BlueZ D-Bus discovery and RFCOMM socket transport for CMF Buds 2.
+
+Supports two connection paths for maximum distro compatibility (Arch, Fedora, Ubuntu):
+1. org.bluez.ProfileManager1 D-Bus RFCOMM FD handoff (works without sdptool on Arch Linux)
+2. Direct AF_BLUETOOTH RFCOMM socket fallback with SDP channel resolution
+"""
 
 from __future__ import annotations
 
@@ -29,6 +34,22 @@ from .protocol import (
 
 log = logging.getLogger(__name__)
 
+PROFILE_XML = """
+<node>
+  <interface name="org.bluez.Profile1">
+    <method name="Release"/>
+    <method name="NewConnection">
+      <arg name="device" type="o" direction="in"/>
+      <arg name="fd" type="h" direction="in"/>
+      <arg name="fd_properties" type="a{sv}" direction="in"/>
+    </method>
+    <method name="RequestDisconnection">
+      <arg name="device" type="o" direction="in"/>
+    </method>
+  </interface>
+</node>
+"""
+
 
 @dataclass
 class DiscoveredBuds:
@@ -41,6 +62,8 @@ class DiscoveredBuds:
 class BluezBudsController:
     """Manages BlueZ D-Bus device discovery, RFCOMM I/O, and Demo simulation."""
 
+    PROFILE_PATH = "/io/github/cmfbuds/BluezProfile"
+
     def __init__(self, on_state_changed: Callable[[BudsState], None]) -> None:
         self._on_state_changed = on_state_changed
         self.state = BudsState()
@@ -51,6 +74,7 @@ class BluezBudsController:
         self._bus: Optional[Gio.DBusConnection] = None
         self._parser = FrameStreamParser(self._handle_rx_frame)
         self._poll_source_id: Optional[int] = None
+        self._profile_reg_id: Optional[int] = None
 
     def start(self, demo: bool = False) -> None:
         if demo:
@@ -58,6 +82,7 @@ class BluezBudsController:
             return
         try:
             self._bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            self._register_bluez_profile()
             self._watch_bluez_properties()
             self.scan_and_connect()
         except Exception as exc:
@@ -86,6 +111,58 @@ class BluezBudsController:
         self.state.right_battery = 85
         self.state.case_battery = 74
         self._emit()
+
+    def _register_bluez_profile(self) -> None:
+        """Register BlueZ Profile1 for Nothing SPP UUID (no sdptool required)."""
+        if not self._bus or self._profile_reg_id is not None:
+            return
+        try:
+            info = Gio.DBusNodeInfo.new_for_xml(PROFILE_XML)
+            self._profile_reg_id = self._bus.register_object(
+                self.PROFILE_PATH,
+                info.interfaces[0],
+                self._handle_profile_call,
+                None,
+                None,
+            )
+            opts = {
+                "Name": GLib.Variant("s", "CMF Buds Controller"),
+                "Role": GLib.Variant("s", "client"),
+                "AutoConnect": GLib.Variant("b", True),
+            }
+            self._bus.call_sync(
+                "org.bluez",
+                "/org/bluez",
+                "org.bluez.ProfileManager1",
+                "RegisterProfile",
+                GLib.Variant("(osa{sv})", (self.PROFILE_PATH, NOTHING_SPP_UUID, opts)),
+                None,
+                Gio.DBusCallFlags.NONE,
+                2000,
+                None,
+            )
+        except Exception as exc:
+            log.debug("BlueZ ProfileManager1 registration skipped: %s", exc)
+
+    def _handle_profile_call(
+        self, _conn, _sender, _path, _iface, method_name: str, params, invocation
+    ) -> None:
+        if method_name == "NewConnection":
+            device_path, fd_idx, _props = params.unpack()
+            msg = invocation.get_message()
+            fd_list = msg.get_unix_fd_list()
+            if fd_list is not None:
+                raw_fd = fd_list.get(fd_idx)
+                dup_fd = os.dup(raw_fd)
+                sock = socket.fromfd(dup_fd, socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+                os.close(dup_fd)
+                self._attach_socket(sock, device_path)
+            invocation.return_value(None)
+        elif method_name == "RequestDisconnection":
+            GLib.idle_add(self._on_disconnect)
+            invocation.return_value(None)
+        else:
+            invocation.return_value(None)
 
     def list_paired_devices(self) -> List[DiscoveredBuds]:
         if not self._bus:
@@ -130,10 +207,10 @@ class BluezBudsController:
             self.state.connected = False
             self._emit()
             return False
-        return self.connect_device(target.address, target.name)
+        return self.connect_device(target.address, target.name, target.object_path)
 
     def _resolve_rfcomm_channel(self, address: str) -> int:
-        """Resolve RFCOMM channel for Nothing SPP UUID via sdptool."""
+        """Resolve RFCOMM channel via sdptool if available, else fallback to 15."""
         try:
             out = subprocess.check_output(
                 ["sdptool", "browse", "--tree", address],
@@ -150,14 +227,54 @@ class BluezBudsController:
                 elif in_target_block and line.startswith("Service Name:"):
                     in_target_block = False
         except Exception as exc:
-            log.debug("sdptool lookup fallback to channel 15: %s", exc)
+            log.debug("sdptool unavailable/skipped (%s); defaulting to channel 15", exc)
         return 15
 
-    def connect_device(self, address: str, name: str = "CMF Buds 2") -> bool:
+    def _attach_socket(self, sock: socket.socket, device_label: str = "") -> None:
+        self.stop()
+        sock.settimeout(None)
+        self._sock = sock
+        self._stop_event.clear()
+        self._reader_thread = threading.Thread(
+            target=self._read_loop, name="cmf-rfcomm-rx", daemon=True
+        )
+        self._reader_thread.start()
+        self.state.demo_mode = False
+        self.state.connected = True
+        if device_label and not self.state.device_name:
+            self.state.device_name = "CMF Buds 2"
+        self._send_frame(self.encoder.query_device_info())
+        self._send_frame(self.encoder.query_battery())
+        self._poll_source_id = GLib.timeout_add_seconds(30, self._poll_battery_tick)
+        GLib.idle_add(self._emit_idle)
+
+    def connect_device(
+        self, address: str, name: str = "CMF Buds 2", object_path: str = ""
+    ) -> bool:
         self.stop()
         self.state.demo_mode = False
         self.state.device_name = name
         self.state.mac_address = address
+
+        # Prefer BlueZ Profile1 ConnectProfile (works on Arch without sdptool)
+        if self._bus and object_path:
+            try:
+                self._bus.call_sync(
+                    "org.bluez",
+                    object_path,
+                    "org.bluez.Device1",
+                    "ConnectProfile",
+                    GLib.Variant("(s)", (NOTHING_SPP_UUID,)),
+                    None,
+                    Gio.DBusCallFlags.NONE,
+                    4000,
+                    None,
+                )
+                if self.state.connected:
+                    return True
+            except Exception as exc:
+                log.debug("ConnectProfile fallback to direct RFCOMM socket: %s", exc)
+
         channel = self._resolve_rfcomm_channel(address)
         try:
             sock = socket.socket(
@@ -165,20 +282,7 @@ class BluezBudsController:
             )
             sock.settimeout(4.0)
             sock.connect((address, channel))
-            sock.settimeout(None)
-            self._sock = sock
-            self._stop_event.clear()
-            self._reader_thread = threading.Thread(
-                target=self._read_loop, name="cmf-rfcomm-rx", daemon=True
-            )
-            self._reader_thread.start()
-            self.state.connected = True
-            self._send_frame(self.encoder.query_device_info())
-            self._send_frame(self.encoder.query_battery())
-            self._poll_source_id = GLib.timeout_add_seconds(
-                30, self._poll_battery_tick
-            )
-            self._emit()
+            self._attach_socket(sock, name)
             return True
         except Exception as exc:
             log.warning("RFCOMM connect failed (%s:%d): %s", address, channel, exc)
@@ -212,7 +316,6 @@ class BluezBudsController:
 
     def _handle_rx_frame(self, cmd_id: int, seq: int, payload: bytes) -> None:
         if cmd_id == 0xC007 and len(payload) >= 4:
-            # Battery telemetry: [count, id, pct, ...]
             idx = 1
             while idx + 1 < len(payload):
                 unit_id = payload[idx]
@@ -269,7 +372,6 @@ class BluezBudsController:
     def _emit(self) -> None:
         self._on_state_changed(self.state)
 
-    # High-level feature actions
     def set_anc_mode(self, mode: AncMode) -> None:
         self.state.anc_mode = mode
         self._send_frame(self.encoder.set_anc(mode))

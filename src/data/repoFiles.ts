@@ -2,6 +2,7 @@ import JSZip from "jszip";
 
 import workflowRelease from "../../linux-repo/.github/workflows/release-appimage.yml?raw";
 import gitignoreFile from "../../linux-repo/.gitignore?raw";
+import licenseFile from "../../linux-repo/LICENSE?raw";
 import readmeFile from "../../linux-repo/README.md?raw";
 import pyprojectFile from "../../linux-repo/pyproject.toml?raw";
 import initPy from "../../linux-repo/cmf_buds_desktop/__init__.py?raw";
@@ -18,6 +19,8 @@ import appIconSvg from "../../linux-repo/data/icons/hicolor/scalable/apps/io.git
 import trayIconSvg from "../../linux-repo/data/icons/hicolor/scalable/status/cmf-buds-tray-symbolic.svg?raw";
 import appRunSh from "../../linux-repo/packaging/appimage/AppRun?raw";
 import buildAppImageSh from "../../linux-repo/packaging/appimage/build-appimage.sh?raw";
+import archPkgbuild from "../../linux-repo/packaging/arch/PKGBUILD?raw";
+import archSrcinfo from "../../linux-repo/packaging/arch/.SRCINFO?raw";
 
 export interface RepoFile {
   path: string;
@@ -28,12 +31,23 @@ export interface RepoFile {
 
 export const REPO_FILES: RepoFile[] = [
   { path: "README.md", category: "docs", content: readmeFile },
+  { path: "LICENSE", category: "docs", content: licenseFile },
   { path: "pyproject.toml", category: "packaging", content: pyprojectFile },
   { path: ".gitignore", category: "docs", content: gitignoreFile },
   {
     path: ".github/workflows/release-appimage.yml",
     category: "packaging",
     content: workflowRelease,
+  },
+  {
+    path: "packaging/arch/PKGBUILD",
+    category: "packaging",
+    content: archPkgbuild,
+  },
+  {
+    path: "packaging/arch/.SRCINFO",
+    category: "packaging",
+    content: archSrcinfo,
   },
   {
     path: "packaging/appimage/AppRun",

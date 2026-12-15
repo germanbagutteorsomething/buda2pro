@@ -1,0 +1,21 @@
+pkgbase = cmf-buds-desktop
+	pkgdesc = Native GTK4 and Libadwaita controller for CMF Buds 2 with GNOME tray integration
+	pkgver = 1.0.0
+	pkgrel = 1
+	url = https://github.com/your-username/cmf-buds-desktop
+	arch = any
+	license = GPL-3.0-or-later
+	makedepends = python-build
+	makedepends = python-installer
+	makedepends = python-setuptools
+	makedepends = python-wheel
+	depends = python
+	depends = python-gobject
+	depends = python-cairo
+	depends = gtk4
+	depends = libadwaita
+	depends = bluez
+	optdepends = gnome-shell-extension-appindicator: System tray indicator in GNOME Shell
+	optdepends = bluez-deprecated-tools: Optional sdptool SDP fallback if Profile1 is disabled
+
+pkgname = cmf-buds-desktop

@@ -7,10 +7,14 @@ type CategoryFilter = "all" | RepoFile["category"];
 const QUICKSTART_COMMANDS = `unzip cmf-buds-desktop-linux-gtk4.zip
 cd cmf-buds-desktop
 
-# 1. Test locally on Ubuntu / Fedora (with simulated hardware or real BlueZ)
+# 1A. Arch Linux (native pacman package via PKGBUILD)
+cd packaging/arch && makepkg -si && cd ../..
+cmf-buds-desktop --demo
+
+# 1B. Or run directly on Ubuntu / Fedora
 python3 -m cmf_buds_desktop --demo
 
-# 2. Push to GitHub & trigger automated AppImage Release
+# 2. Push to GitHub & trigger Arch CI + automated AppImage Release
 git init
 git add .
 git commit -m "Initial CMF Buds Desktop GTK4/Libadwaita release"

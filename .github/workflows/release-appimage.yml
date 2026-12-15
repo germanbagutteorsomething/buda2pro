@@ -18,10 +18,50 @@ permissions:
   contents: write
 
 jobs:
-  build-appimage:
-    name: Build Linux x86_64 AppImage
+  archlinux-verify:
+    name: Verify Native Arch Linux Build & UI Boot
     runs-on: ubuntu-24.04
+    container:
+      image: archlinux:latest
+    defaults:
+      run:
+        working-directory: linux-repo
 
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Arch GTK4, Libadwaita, PyGObject & packaging tools
+        run: |
+          pacman -Syu --noconfirm \
+            base-devel \
+            python \
+            python-gobject \
+            python-cairo \
+            python-build \
+            python-installer \
+            python-setuptools \
+            python-wheel \
+            gtk4 \
+            libadwaita \
+            bluez \
+            xorg-server-xvfb \
+            git
+
+      - name: Build Arch package via PKGBUILD (makepkg)
+        run: |
+          useradd -m builder || true
+          chown -R builder:builder .
+          su builder -c "cd packaging/arch && makepkg -f --noconfirm"
+
+      - name: Smoke-test GTK4/Libadwaita app natively on Arch under Xvfb
+        run: |
+          python -m cmf_buds_desktop --version
+          timeout 4s xvfb-run -a python -m cmf_buds_desktop --demo || test $? -eq 124
+
+  build-appimage:
+    name: Build & Smoke-Test Linux x86_64 AppImage
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: linux-repo
@@ -52,6 +92,7 @@ jobs:
             patchelf \
             desktop-file-utils \
             appstream \
+            xvfb \
             file \
             wget
 
@@ -80,7 +121,13 @@ jobs:
           chmod +x packaging/appimage/build-appimage.sh packaging/appimage/AppRun
           ./packaging/appimage/build-appimage.sh "${{ steps.version.outputs.tag }}"
 
-      - name: Upload AppImage artifact
+      - name: Smoke-test generated AppImage under Xvfb
+        run: |
+          APPIMAGE=$(ls -1 CMF-Buds-Desktop-*.AppImage | head -n 1)
+          APPIMAGE_EXTRACT_AND_RUN=1 ./"$APPIMAGE" --version
+          timeout 4s env APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a ./"$APPIMAGE" --demo || test $? -eq 124
+
+      - name: Upload AppImage & Arch artifacts
         uses: actions/upload-artifact@v4
         with:
           name: CMF-Buds-Desktop-AppImage

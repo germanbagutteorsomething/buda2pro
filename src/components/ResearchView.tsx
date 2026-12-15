@@ -107,13 +107,13 @@ export const ResearchView: React.FC = () => {
 
         <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1E1E20] p-5 space-y-3">
           <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            03. AppImage Bundling for PyGObject + Libadwaita
+            03. Arch Linux Compatibility & AppImage Bundling
           </h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            PyGObject apps depend on GObject Introspection <code className="font-mono text-xs">.typelib</code> binaries, compiled GSettings schemas, and GTK4 shared libraries that <code className="font-mono text-xs">pip</code> alone does not ship.
+            Arch Linux drops deprecated <code className="font-mono text-xs">sdptool</code> from default <code className="font-mono text-xs">bluez-utils</code> and ships rolling-release <code className="font-mono text-xs">glibc</code> and host GIO modules. Our BlueZ driver uses <code className="font-mono text-xs">org.bluez.ProfileManager1</code> FD handoff natively, and <code className="font-mono text-xs">AppRun</code> isolates <code className="font-mono text-xs">GI_TYPELIB_PATH</code> and <code className="font-mono text-xs">GIO_MODULE_DIR</code> so the Ubuntu 24.04 AppImage runs safely on Arch.
           </p>
           <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            The GitHub Actions pipeline runs on Ubuntu 24.04, compiles schemas with <code className="font-mono text-xs">glib-compile-schemas</code>, bundles <code className="font-mono text-xs">Gtk-4.0.typelib</code> and <code className="font-mono text-xs">Adw-1.typelib</code>, invokes <code className="font-mono text-xs">linuxdeploy-plugin-gtk</code> with <code className="font-mono text-xs">DEPLOY_GTK_VERSION=4</code>, and attaches the signed <code className="font-mono text-xs">.AppImage</code> + <code className="font-mono text-xs">.sha256</code> to GitHub Releases on every <code className="font-mono text-xs">v*</code> tag.
+            For native Arch installs, <code className="font-mono text-xs">packaging/arch/PKGBUILD</code> builds a standard <code className="font-mono text-xs">pacman</code> package under <code className="font-mono text-xs">GPL-3.0-or-later</code> (matching <code className="font-mono text-xs">EarA-linux</code>), and GitHub Actions tests both an <code className="font-mono text-xs">archlinux:latest</code> container and an <code className="font-mono text-xs">xvfb-run</code> AppImage boot check.
           </p>
         </div>
       </section>
