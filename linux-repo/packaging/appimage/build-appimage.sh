@@ -34,9 +34,10 @@ cp data/icons/hicolor/scalable/status/cmf-buds-tray-symbolic.svg \
 cp data/io.github.cmfbuds.Controller.gschema.xml "$APPDIR/usr/share/glib-2.0/schemas/"
 glib-compile-schemas "$APPDIR/usr/share/glib-2.0/schemas/"
 
-# 3. Copy Python interpreter, stdlib, and PyGObject + Cairo bindings
-PY_VER=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
-cp -L "$(which python3)" "$APPDIR/usr/bin/python3"
+# 3. Copy system Python interpreter, stdlib, and PyGObject + Cairo bindings
+SYS_PY="/usr/bin/python3"
+PY_VER=$("$SYS_PY" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+cp -L "$SYS_PY" "$APPDIR/usr/bin/python3"
 mkdir -p "$APPDIR/usr/lib/python${PY_VER}"
 cp -r "/usr/lib/python${PY_VER}/"* "$APPDIR/usr/lib/python${PY_VER}/" || true
 cp -r /usr/lib/python3/dist-packages/gi "$APPDIR/usr/lib/python3/dist-packages/"
@@ -48,7 +49,7 @@ for typelib in Gtk-4.0.typelib Adw-1.typelib Gio-2.0.typelib GLib-2.0.typelib GO
     "$APPDIR/usr/lib/x86_64-linux-gnu/girepository-1.0/" 2>/dev/null || true
 done
 
-# 5. Copy AppRun and build via linuxdeploy + GTK plugin
+# 5. Copy AppRun and download linuxdeploy + GTK plugin
 cp packaging/appimage/AppRun "$APPDIR/AppRun"
 chmod +x "$APPDIR/AppRun"
 
@@ -62,12 +63,29 @@ if [ ! -f linuxdeploy-plugin-gtk.sh ]; then
   chmod +x linuxdeploy-plugin-gtk.sh
 fi
 
+# Collect PyGObject & GI C libraries so linuxdeploy bundles GTK4 + Libadwaita deps
+LIB_FLAGS=()
+for lib in \
+  /usr/lib/x86_64-linux-gnu/libgtk-4.so.1 \
+  /usr/lib/x86_64-linux-gnu/libadwaita-1.so.0 \
+  /usr/lib/x86_64-linux-gnu/libgirepository-1.0.so.1 \
+  /usr/lib/python3/dist-packages/gi/_gi*.so \
+  /usr/lib/python3/dist-packages/cairo/_cairo*.so; do
+  if [ -f "$lib" ]; then
+    LIB_FLAGS+=("-l" "$lib")
+  fi
+done
+
 export ARCH=x86_64
 export DEPLOY_GTK_VERSION=4
 export APPIMAGE_EXTRACT_AND_RUN=1
 
 ./linuxdeploy-x86_64.AppImage \
   --appdir "$APPDIR" \
+  --executable "$APPDIR/usr/bin/python3" \
+  --desktop-file "$APPDIR/usr/share/applications/io.github.cmfbuds.Controller.desktop" \
+  --icon-file "$APPDIR/usr/share/icons/hicolor/scalable/apps/io.github.cmfbuds.Controller.svg" \
+  "${LIB_FLAGS[@]}" \
   --plugin gtk \
   --output appimage
 
