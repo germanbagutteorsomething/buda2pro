@@ -107,13 +107,13 @@ export const ResearchView: React.FC = () => {
 
         <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1E1E20] p-5 space-y-3">
           <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            03. Arch Linux Compatibility & AppImage Bundling
+            03. Native .deb (Debian 12/13 & Ubuntu) & Arch Packaging
           </h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            Arch Linux drops deprecated <code className="font-mono text-xs">sdptool</code> from default <code className="font-mono text-xs">bluez-utils</code> and ships rolling-release <code className="font-mono text-xs">glibc</code> and host GIO modules. Our BlueZ driver uses <code className="font-mono text-xs">org.bluez.ProfileManager1</code> FD handoff natively, and <code className="font-mono text-xs">AppRun</code> isolates <code className="font-mono text-xs">GI_TYPELIB_PATH</code> and <code className="font-mono text-xs">GIO_MODULE_DIR</code> so the Ubuntu 24.04 AppImage runs safely on Arch.
+            Instead of bundling an 80 MB AppImage with brittle <code className="font-mono text-xs">.typelib</code> copies, <code className="font-mono text-xs">packaging/deb/build-deb.sh</code> produces a lightweight <code className="font-mono text-xs">Architecture: all</code> Debian package using system GTK4/Libadwaita 1.2+ APIs—making it compatible with Debian 12 (Bookworm), Debian 13 (Trixie), and Ubuntu 22.04–24.04.
           </p>
           <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            For native Arch installs, <code className="font-mono text-xs">packaging/arch/PKGBUILD</code> builds a standard <code className="font-mono text-xs">pacman</code> package under <code className="font-mono text-xs">GPL-3.0-or-later</code> (matching <code className="font-mono text-xs">EarA-linux</code>), and GitHub Actions tests both an <code className="font-mono text-xs">archlinux:latest</code> container and an <code className="font-mono text-xs">xvfb-run</code> AppImage boot check.
+            For Arch Linux, <code className="font-mono text-xs">packaging/arch/PKGBUILD</code> builds a native <code className="font-mono text-xs">pacman</code> package and <code className="font-mono text-xs">bluez.py</code> uses <code className="font-mono text-xs">org.bluez.ProfileManager1</code> without <code className="font-mono text-xs">sdptool</code>. GitHub Actions tests the <code className="font-mono text-xs">.deb</code> inside <code className="font-mono text-xs">debian:bookworm</code> and <code className="font-mono text-xs">ubuntu-24.04</code>, plus <code className="font-mono text-xs">archlinux:latest</code> under <code className="font-mono text-xs">xvfb-run</code>.
           </p>
         </div>
       </section>

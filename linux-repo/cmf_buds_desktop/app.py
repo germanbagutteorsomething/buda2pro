@@ -86,7 +86,8 @@ class CmfBudsApplication(Adw.Application):
             self.controller.enable_demo_mode()
 
     def _on_about(self, _action, _param) -> None:
-        dialog = Adw.AboutDialog(
+        about = Adw.AboutWindow(
+            transient_for=self._window,
             application_name="CMF Buds Desktop",
             application_icon=__app_id__,
             developer_name="Open Source Community",
@@ -98,8 +99,7 @@ class CmfBudsApplication(Adw.Application):
             license_type=Gtk.License.GPL_3_0,
             website="https://github.com/your-username/cmf-buds-desktop",
         )
-        if self._window is not None:
-            dialog.present(self._window)
+        about.present()
 
     def quit_application(self) -> None:
         self.controller.stop()

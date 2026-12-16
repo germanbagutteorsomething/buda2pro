@@ -4,8 +4,8 @@ __pycache__/
 *.egg-info/
 dist/
 build/
-AppDir/
-*.AppImage
-*.AppImage.sha256
-linuxdeploy*
+deb-build/
+*.deb
+*.deb.sha256
+*.pkg.tar.*
 .venv/

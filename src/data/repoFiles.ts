@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 
-import workflowRelease from "../../linux-repo/.github/workflows/release-appimage.yml?raw";
+import workflowRelease from "../../linux-repo/.github/workflows/release-packages.yml?raw";
 import gitignoreFile from "../../linux-repo/.gitignore?raw";
 import licenseFile from "../../linux-repo/LICENSE?raw";
 import readmeFile from "../../linux-repo/README.md?raw";
@@ -17,10 +17,10 @@ import metainfoXml from "../../linux-repo/data/io.github.cmfbuds.Controller.meta
 import gschemaXml from "../../linux-repo/data/io.github.cmfbuds.Controller.gschema.xml?raw";
 import appIconSvg from "../../linux-repo/data/icons/hicolor/scalable/apps/io.github.cmfbuds.Controller.svg?raw";
 import trayIconSvg from "../../linux-repo/data/icons/hicolor/scalable/status/cmf-buds-tray-symbolic.svg?raw";
-import appRunSh from "../../linux-repo/packaging/appimage/AppRun?raw";
-import buildAppImageSh from "../../linux-repo/packaging/appimage/build-appimage.sh?raw";
+import buildDebSh from "../../linux-repo/packaging/deb/build-deb.sh?raw";
 import archPkgbuild from "../../linux-repo/packaging/arch/PKGBUILD?raw";
 import archSrcinfo from "../../linux-repo/packaging/arch/.SRCINFO?raw";
+import setupHelperSh from "../../linux-repo/scripts/setup-helper.sh?raw";
 
 export interface RepoFile {
   path: string;
@@ -35,9 +35,21 @@ export const REPO_FILES: RepoFile[] = [
   { path: "pyproject.toml", category: "packaging", content: pyprojectFile },
   { path: ".gitignore", category: "docs", content: gitignoreFile },
   {
-    path: ".github/workflows/release-appimage.yml",
+    path: ".github/workflows/release-packages.yml",
     category: "packaging",
     content: workflowRelease,
+  },
+  {
+    path: "scripts/setup-helper.sh",
+    category: "packaging",
+    executable: true,
+    content: setupHelperSh,
+  },
+  {
+    path: "packaging/deb/build-deb.sh",
+    category: "packaging",
+    executable: true,
+    content: buildDebSh,
   },
   {
     path: "packaging/arch/PKGBUILD",
@@ -48,18 +60,6 @@ export const REPO_FILES: RepoFile[] = [
     path: "packaging/arch/.SRCINFO",
     category: "packaging",
     content: archSrcinfo,
-  },
-  {
-    path: "packaging/appimage/AppRun",
-    category: "packaging",
-    executable: true,
-    content: appRunSh,
-  },
-  {
-    path: "packaging/appimage/build-appimage.sh",
-    category: "packaging",
-    executable: true,
-    content: buildAppImageSh,
   },
   { path: "cmf_buds_desktop/__init__.py", category: "app", content: initPy },
   { path: "cmf_buds_desktop/__main__.py", category: "app", content: mainPy },

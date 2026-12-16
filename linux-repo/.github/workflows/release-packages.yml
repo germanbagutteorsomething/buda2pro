@@ -1,0 +1,178 @@
+name: Build & Release Debian + Arch Packages
+
+on:
+  push:
+    branches: ["main", "master"]
+    tags:
+      - "v*"
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional version tag to publish a GitHub Release (e.g. v1.0.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb:
+    name: Build Debian / Ubuntu .deb Package
+    runs-on: ubuntu-24.04
+    outputs:
+      deb_version: ${{ steps.version.outputs.deb_version }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools & Python
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 dpkg-dev
+
+      - name: Validate Python syntax & protocol unit check
+        run: |
+          /usr/bin/python3 -m py_compile cmf_buds_desktop/*.py
+          /usr/bin/python3 -c "from cmf_buds_desktop.protocol import CmfProtocolEncoder, AncMode; f = CmfProtocolEncoder().set_anc(AncMode.ANC_ADAPTIVE); assert f[:3] == b'\x55\x60\x01'; print('Frame OK:', f.hex(' '))"
+
+      - name: Determine package version
+        id: version
+        run: |
+          INPUT_TAG="${{ inputs.release_tag }}"
+          if [[ -n "$INPUT_TAG" ]]; then
+            echo "deb_version=${INPUT_TAG#v}" >> "$GITHUB_OUTPUT"
+            echo "release_tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "deb_version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+            echo "release_tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            echo "deb_version=1.0.0~git${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            echo "release_tag=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build .deb package
+        run: |
+          chmod +x packaging/deb/build-deb.sh scripts/setup-helper.sh
+          ./packaging/deb/build-deb.sh "${{ steps.version.outputs.deb_version }}"
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmf-buds-deb
+          path: |
+            cmf-buds-desktop_*.deb
+            cmf-buds-desktop_*.deb.sha256
+
+  test-debian-bookworm:
+    name: Test .deb on Debian 12 (Bookworm)
+    needs: build-deb
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:bookworm
+
+    steps:
+      - name: Download .deb artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cmf-buds-deb
+          path: /tmp/pkg
+
+      - name: Install .deb & verify GTK4/Libadwaita 1.2 launch under Xvfb
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/pkg/cmf-buds-desktop_*.deb xvfb
+          cmf-buds-desktop --version
+          timeout 4s xvfb-run -a cmf-buds-desktop --demo || test $? -eq 124
+
+  test-ubuntu-noble:
+    name: Test .deb on Ubuntu 24.04 (Noble)
+    needs: build-deb
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Download .deb artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cmf-buds-deb
+          path: /tmp/pkg
+
+      - name: Install .deb & verify GTK4/Libadwaita launch under Xvfb
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/pkg/cmf-buds-desktop_*.deb xvfb
+          cmf-buds-desktop --version
+          timeout 4s xvfb-run -a cmf-buds-desktop --demo || test $? -eq 124
+
+  build-arch:
+    name: Build & Test Arch Linux Package
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Arch GTK4, Libadwaita, PyGObject & packaging tools
+        run: |
+          pacman -Syu --noconfirm \
+            base-devel \
+            python \
+            python-gobject \
+            python-cairo \
+            python-build \
+            python-installer \
+            python-setuptools \
+            python-wheel \
+            gtk4 \
+            libadwaita \
+            bluez \
+            xorg-server-xvfb \
+            git
+
+      - name: Build Arch .pkg.tar.zst via PKGBUILD
+        run: |
+          useradd -m builder || true
+          chown -R builder:builder .
+          su builder -c "cd packaging/arch && makepkg -f --noconfirm"
+          cd packaging/arch
+          PKG_FILE=$(ls -1 cmf-buds-desktop-*.pkg.tar.* | head -n 1)
+          sha256sum "$PKG_FILE" > "${PKG_FILE}.sha256"
+
+      - name: Install Arch package & smoke-test under Xvfb
+        run: |
+          pacman -U --noconfirm packaging/arch/cmf-buds-desktop-*.pkg.tar.*
+          cmf-buds-desktop --version
+          timeout 4s xvfb-run -a cmf-buds-desktop --demo || test $? -eq 124
+
+      - name: Upload Arch package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmf-buds-arch
+          path: |
+            packaging/arch/cmf-buds-desktop-*.pkg.tar.*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-deb, test-debian-bookworm, test-ubuntu-noble, build-arch]
+    if: needs.build-deb.outputs.release_tag != ''
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Download Debian & Arch packages
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build-deb.outputs.release_tag }}
+          generate_release_notes: true
+          files: |
+            release-assets/*

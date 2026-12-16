@@ -7,14 +7,18 @@ type CategoryFilter = "all" | RepoFile["category"];
 const QUICKSTART_COMMANDS = `unzip cmf-buds-desktop-linux-gtk4.zip
 cd cmf-buds-desktop
 
-# 1A. Arch Linux (native pacman package via PKGBUILD)
+# Option 1: Interactive Setup & Diagnostics Helper (Debian / Ubuntu / Arch / Fedora)
+chmod +x scripts/setup-helper.sh
+./scripts/setup-helper.sh
+
+# Option 2A: Build & install .deb on Debian 12/13 or Ubuntu 22.04/24.04
+./packaging/deb/build-deb.sh 1.0.0
+sudo apt install -y ./cmf-buds-desktop_1.0.0_all.deb
+
+# Option 2B: Build & install native package on Arch Linux
 cd packaging/arch && makepkg -si && cd ../..
-cmf-buds-desktop --demo
 
-# 1B. Or run directly on Ubuntu / Fedora
-python3 -m cmf_buds_desktop --demo
-
-# 2. Push to GitHub & trigger Arch CI + automated AppImage Release
+# Option 3: Sync to GitHub & trigger Debian 12 + Ubuntu + Arch CI & Release
 git init
 git add .
 git commit -m "Initial CMF Buds Desktop GTK4/Libadwaita release"
@@ -28,7 +32,7 @@ git push origin v1.0.0`;
 export const RepoExplorerView: React.FC = () => {
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const [selectedPath, setSelectedPath] = useState<string>(
-    ".github/workflows/release-appimage.yml"
+    "scripts/setup-helper.sh"
   );
   const [copiedFile, setCopiedFile] = useState<boolean>(false);
   const [copiedCmd, setCopiedCmd] = useState<boolean>(false);
@@ -71,10 +75,10 @@ export const RepoExplorerView: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-800">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-            GitHub Repository & AppImage CI Pipeline
+            GitHub Repository, .deb / Arch Packaging & Setup Helper
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
-            {REPO_FILES.length} source, packaging, and GitHub Actions files ready to push and release.
+            {REPO_FILES.length} source, Debian .deb, Arch PKGBUILD, setup helper, and GitHub Actions files ready to push.
           </p>
         </div>
 
@@ -94,7 +98,7 @@ export const RepoExplorerView: React.FC = () => {
           [
             ["all", "All Files"],
             ["app", "Python GTK4 App"],
-            ["packaging", "AppImage & CI"],
+            ["packaging", ".deb, Arch & CI"],
             ["data", "Desktop & Icons"],
           ] as [CategoryFilter, string][]
         ).map(([key, label]) => (

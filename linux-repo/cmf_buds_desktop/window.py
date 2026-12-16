@@ -1,9 +1,13 @@
-"""Modern Libadwaita window for controlling CMF Buds 2."""
+"""Modern Libadwaita window for controlling CMF Buds 2.
+
+Uses Libadwaita 1.2+ / GTK 4.8+ APIs so it runs natively across Debian 12 (Bookworm),
+Debian 13 (Trixie), Ubuntu 22.04/24.04, Fedora, and Arch Linux.
+"""
 
 from __future__ import annotations
 
 import math
-from typing import Optional
+from typing import Callable, Optional
 
 import cairo
 import gi
@@ -19,9 +23,6 @@ from .protocol import AncMode, BudsState, EqPreset, GestureAction
 APP_CSS = """
 .cmf-accent-text {
   color: #FF4D00;
-}
-.cmf-card-surface {
-  border-radius: 14px;
 }
 .cmf-segmented {
   background-color: alpha(currentColor, 0.06);
@@ -98,7 +99,6 @@ class BatteryRingWidget(Gtk.Box):
         radius = min(width, height) / 2.0 - 7.0
         line_w = 6.0
 
-        # Background track
         cr.set_line_width(line_w)
         cr.set_source_rgba(0.5, 0.5, 0.5, 0.18)
         cr.arc(cx, cy, radius, 0, 2 * math.pi)
@@ -107,13 +107,12 @@ class BatteryRingWidget(Gtk.Box):
         if not self._connected:
             return
 
-        # Active ring
         if self._pct <= 15:
             cr.set_source_rgb(0.86, 0.15, 0.15)
         elif self._charging:
             cr.set_source_rgb(0.09, 0.64, 0.29)
         else:
-            cr.set_source_rgb(1.0, 0.30, 0.0)  # CMF Orange
+            cr.set_source_rgb(1.0, 0.30, 0.0)
 
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
         start_angle = -math.pi / 2.0
@@ -145,7 +144,6 @@ class EqCurveCanvas(Gtk.DrawingArea):
         plot_h = max(10.0, height - 2 * pad_y)
         mid_y = pad_y + plot_h / 2.0
 
-        # Zero dB reference line
         cr.set_line_width(1.0)
         cr.set_source_rgba(0.5, 0.5, 0.5, 0.25)
         cr.move_to(pad_x, mid_y)
@@ -159,7 +157,6 @@ class EqCurveCanvas(Gtk.DrawingArea):
             (pad_x + plot_w, mid_y - (treble / 6.0) * (plot_h / 2.0)),
         ]
 
-        # Fill under curve
         cr.move_to(pts[0][0], pts[0][1])
         cr.curve_to(
             (pts[0][0] + pts[1][0]) / 2,
@@ -183,7 +180,6 @@ class EqCurveCanvas(Gtk.DrawingArea):
         cr.set_source_rgba(1.0, 0.30, 0.0, 0.14)
         cr.fill()
 
-        # Curve stroke
         cr.set_line_width(2.5)
         cr.set_source_rgb(1.0, 0.30, 0.0)
         cr.move_to(pts[0][0], pts[0][1])
@@ -205,7 +201,6 @@ class EqCurveCanvas(Gtk.DrawingArea):
         )
         cr.stroke()
 
-        # Control points
         for x, y in pts:
             cr.set_source_rgb(1.0, 0.30, 0.0)
             cr.arc(x, y, 4.5, 0, 2 * math.pi)
@@ -226,7 +221,7 @@ class CmfMainWindow(Adw.ApplicationWindow):
         self.set_size_request(420, 520)
 
         provider = Gtk.CssProvider()
-        provider.load_from_string(APP_CSS)
+        provider.load_from_data(APP_CSS.encode("utf-8"))
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(),
             provider,
@@ -236,12 +231,13 @@ class CmfMainWindow(Adw.ApplicationWindow):
         self.toast_overlay = Adw.ToastOverlay()
         self.set_content(self.toast_overlay)
 
-        toolbar_view = Adw.ToolbarView()
-        self.toast_overlay.set_child(toolbar_view)
+        root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.toast_overlay.set_child(root_box)
 
-        # HeaderBar + ViewSwitcher
+        # HeaderBar + ViewSwitcher (Libadwaita 1.0+ compatible)
         header = Adw.HeaderBar()
         self.view_stack = Adw.ViewStack()
+        self.view_stack.set_vexpand(True)
         switcher = Adw.ViewSwitcher()
         switcher.set_stack(self.view_stack)
         switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
@@ -256,8 +252,8 @@ class CmfMainWindow(Adw.ApplicationWindow):
         menu_btn.set_menu_model(self._build_app_menu())
         header.pack_end(menu_btn)
 
-        toolbar_view.add_top_bar(header)
-        toolbar_view.set_content(self.view_stack)
+        root_box.append(header)
+        root_box.append(self.view_stack)
 
         self._build_overview_page()
         self._build_sound_page()
@@ -273,10 +269,20 @@ class CmfMainWindow(Adw.ApplicationWindow):
         menu.append("Quit", "app.quit")
         return menu
 
+    def _make_switch_row(
+        self, title: str, subtitle: str, on_change: Callable[[bool], None]
+    ) -> tuple[Adw.ActionRow, Gtk.Switch]:
+        row = Adw.ActionRow(title=title, subtitle=subtitle)
+        sw = Gtk.Switch()
+        sw.set_valign(Gtk.Align.CENTER)
+        sw.connect("notify::active", lambda w, _p: on_change(w.get_active()))
+        row.add_suffix(sw)
+        row.set_activatable_widget(sw)
+        return row, sw
+
     def _build_overview_page(self) -> None:
         page = Adw.PreferencesPage()
 
-        # Connection banner / header group
         status_group = Adw.PreferencesGroup()
         self.device_row = Adw.ActionRow(
             title="CMF Buds 2",
@@ -290,7 +296,6 @@ class CmfMainWindow(Adw.ApplicationWindow):
         status_group.add(self.device_row)
         page.add(status_group)
 
-        # Battery gauges
         battery_group = Adw.PreferencesGroup(title="Battery Telemetry")
         battery_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24)
         battery_box.set_margin_top(16)
@@ -310,7 +315,6 @@ class CmfMainWindow(Adw.ApplicationWindow):
         battery_group.add(battery_card)
         page.add(battery_group)
 
-        # Noise Control
         anc_group = Adw.PreferencesGroup(
             title="Noise Control",
             description="48 dB Hybrid Active Noise Cancellation & Environmental Adaptive mode",
@@ -351,21 +355,20 @@ class CmfMainWindow(Adw.ApplicationWindow):
         anc_group.add(self.anc_strength_row)
         page.add(anc_group)
 
-        # Quick Audio & Gaming toggles
         quick_group = Adw.PreferencesGroup(title="Quick Features")
-        self.spatial_row = Adw.SwitchRow(
-            title="Spatial Audio",
-            subtitle="360° Dirac-calibrated soundstage",
+        spatial_row, self.spatial_switch = self._make_switch_row(
+            "Spatial Audio",
+            "360° Dirac-calibrated soundstage",
+            lambda active: None if self._syncing else self.controller.set_spatial_audio(active),
         )
-        self.spatial_row.connect("notify::active", self._on_spatial_toggled)
-        quick_group.add(self.spatial_row)
+        quick_group.add(spatial_row)
 
-        self.low_latency_row = Adw.SwitchRow(
-            title="Low Latency Mode",
-            subtitle="Minimize Bluetooth audio delay for gaming",
+        latency_row, self.low_latency_switch = self._make_switch_row(
+            "Low Latency Mode",
+            "Minimize Bluetooth audio delay for gaming",
+            lambda active: None if self._syncing else self.controller.set_low_latency(active),
         )
-        self.low_latency_row.connect("notify::active", self._on_low_latency_toggled)
-        quick_group.add(self.low_latency_row)
+        quick_group.add(latency_row)
         page.add(quick_group)
 
         self.view_stack.add_titled_with_icon(
@@ -401,13 +404,18 @@ class CmfMainWindow(Adw.ApplicationWindow):
             title="Ultra Bass Technology",
             description="Dynamic real-time low-frequency enhancement (Levels 1–5)",
         )
-        self.ub_switch = Adw.SwitchRow(title="Enable Ultra Bass")
-        self.ub_switch.connect("notify::active", self._on_ultra_bass_changed)
-        ub_group.add(self.ub_switch)
+        ub_row, self.ub_switch = self._make_switch_row(
+            "Enable Ultra Bass",
+            "Boost sub-bass punch across all presets",
+            lambda _active: self._on_ultra_bass_changed(),
+        )
+        ub_group.add(ub_row)
 
-        self.ub_level_row = Adw.SpinRow.new_with_range(1, 5, 1)
-        self.ub_level_row.set_title("Bass Intensity Level")
-        self.ub_level_row.connect("notify::value", self._on_ultra_bass_changed)
+        self.ub_level_row = Adw.ActionRow(title="Bass Intensity Level")
+        self.ub_spin = Gtk.SpinButton.new_with_range(1, 5, 1)
+        self.ub_spin.set_valign(Gtk.Align.CENTER)
+        self.ub_spin.connect("value-changed", lambda _s: self._on_ultra_bass_changed())
+        self.ub_level_row.add_suffix(self.ub_spin)
         ub_group.add(self.ub_level_row)
         page.add(ub_group)
 
@@ -456,19 +464,19 @@ class CmfMainWindow(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
 
         smart_group = Adw.PreferencesGroup(title="Smart Behavior")
-        self.in_ear_row = Adw.SwitchRow(
-            title="In-Ear Detection",
-            subtitle="Automatically pause playback when earbuds are removed",
+        in_ear_row, self.in_ear_switch = self._make_switch_row(
+            "In-Ear Detection",
+            "Automatically pause playback when earbuds are removed",
+            lambda active: None if self._syncing else self.controller.set_in_ear_detection(active),
         )
-        self.in_ear_row.connect("notify::active", self._on_in_ear_toggled)
-        smart_group.add(self.in_ear_row)
+        smart_group.add(in_ear_row)
 
-        self.dual_row = Adw.SwitchRow(
-            title="Dual Connection (Multipoint)",
-            subtitle="Stay simultaneously connected to two Bluetooth devices",
+        dual_row, self.dual_switch = self._make_switch_row(
+            "Dual Connection (Multipoint)",
+            "Stay simultaneously connected to two Bluetooth devices",
+            lambda active: None if self._syncing else self.controller.set_dual_connection(active),
         )
-        self.dual_row.connect("notify::active", self._on_dual_toggled)
-        smart_group.add(self.dual_row)
+        smart_group.add(dual_row)
         page.add(smart_group)
 
         find_group = Adw.PreferencesGroup(
@@ -519,7 +527,6 @@ class CmfMainWindow(Adw.ApplicationWindow):
             self.right_ring.update(st.right_battery, st.right_charging, st.connected)
             self.case_ring.update(st.case_battery, st.case_charging, st.connected)
 
-            # ANC button highlight
             target_btn = st.anc_mode
             if target_btn in (AncMode.ANC_MID, AncMode.ANC_LOW):
                 target_btn = AncMode.ANC_HIGH
@@ -534,8 +541,8 @@ class CmfMainWindow(Adw.ApplicationWindow):
             }.get(st.anc_mode, 0)
             self.anc_strength_row.set_selected(strength_idx)
 
-            self.spatial_row.set_active(st.spatial_audio)
-            self.low_latency_row.set_active(st.low_latency)
+            self.spatial_switch.set_active(st.spatial_audio)
+            self.low_latency_switch.set_active(st.low_latency)
 
             preset_idx = list(EqPreset).index(st.eq_preset)
             self.eq_preset_row.set_selected(preset_idx)
@@ -545,16 +552,16 @@ class CmfMainWindow(Adw.ApplicationWindow):
             self.eq_canvas.set_bands(st.eq_bass, st.eq_mid, st.eq_treble)
 
             self.ub_switch.set_active(st.ultra_bass_enabled)
-            self.ub_level_row.set_value(st.ultra_bass_level)
-            self.ub_level_row.set_sensitive(st.ultra_bass_enabled)
+            self.ub_spin.set_value(st.ultra_bass_level)
+            self.ub_spin.set_sensitive(st.ultra_bass_enabled)
 
             actions = list(GestureAction)
             for (side, slot), row in self._gesture_rows.items():
                 current_act = getattr(st.gestures, f"{side}_{slot}")
                 row.set_selected(actions.index(current_act))
 
-            self.in_ear_row.set_active(st.in_ear_detection)
-            self.dual_row.set_active(st.dual_connection)
+            self.in_ear_switch.set_active(st.in_ear_detection)
+            self.dual_switch.set_active(st.dual_connection)
 
             self.info_row.set_subtitle(
                 f"Model {st.model_id} · Firmware {st.firmware_version} · SPP aeac4a03"
@@ -563,7 +570,6 @@ class CmfMainWindow(Adw.ApplicationWindow):
         finally:
             self._syncing = False
 
-    # Signal handlers
     def _on_reconnect_clicked(self, _btn: Gtk.Button) -> None:
         ok = self.controller.scan_and_connect()
         msg = "Connected to CMF Buds 2" if ok else "No paired CMF Buds found on BlueZ"
@@ -578,14 +584,6 @@ class CmfMainWindow(Adw.ApplicationWindow):
             return
         idx_map = [AncMode.ANC_HIGH, AncMode.ANC_MID, AncMode.ANC_LOW, AncMode.ANC_ADAPTIVE]
         self.controller.set_anc_mode(idx_map[row.get_selected()])
-
-    def _on_spatial_toggled(self, row: Adw.SwitchRow, _pspec) -> None:
-        if not self._syncing:
-            self.controller.set_spatial_audio(row.get_active())
-
-    def _on_low_latency_toggled(self, row: Adw.SwitchRow, _pspec) -> None:
-        if not self._syncing:
-            self.controller.set_low_latency(row.get_active())
 
     def _on_eq_preset_changed(self, row: Adw.ComboRow, _pspec) -> None:
         if self._syncing:
@@ -604,10 +602,10 @@ class CmfMainWindow(Adw.ApplicationWindow):
             int(self.treble_scale.get_value()),
         )
 
-    def _on_ultra_bass_changed(self, _widget, _pspec) -> None:
+    def _on_ultra_bass_changed(self) -> None:
         if not self._syncing:
             self.controller.set_ultra_bass(
-                self.ub_switch.get_active(), int(self.ub_level_row.get_value())
+                self.ub_switch.get_active(), int(self.ub_spin.get_value())
             )
 
     def _on_gesture_changed(
@@ -616,14 +614,6 @@ class CmfMainWindow(Adw.ApplicationWindow):
         if not self._syncing:
             action = list(GestureAction)[row.get_selected()]
             self.controller.set_gesture(side, slot, action)
-
-    def _on_in_ear_toggled(self, row: Adw.SwitchRow, _pspec) -> None:
-        if not self._syncing:
-            self.controller.set_in_ear_detection(row.get_active())
-
-    def _on_dual_toggled(self, row: Adw.SwitchRow, _pspec) -> None:
-        if not self._syncing:
-            self.controller.set_dual_connection(row.get_active())
 
     def _on_find_clicked(self, _btn: Gtk.Button, target: Optional[str]) -> None:
         self.controller.set_find_my_buds(target)
