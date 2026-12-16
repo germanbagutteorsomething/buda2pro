@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# CMF Buds Desktop — Distro-Aware Setup & Diagnostics Helper
-# Guides Debian, Ubuntu, Arch Linux, and Fedora users through installation,
-# GNOME Tray extension setup, and BlueZ pairing verification.
+# CMF Buds Desktop — Distro & Desktop-Independent Setup Helper
+# Works cleanly on Cutefish, KDE Plasma, XFCE, LXQt, Sway/Waybar, and GNOME
+# without pulling in unwanted desktop environment packages.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -19,20 +19,22 @@ if [ -f /etc/os-release ]; then
   PRETTY_NAME="${PRETTY_NAME:-$DISTRO_ID}"
 fi
 
+CURRENT_DE="${XDG_CURRENT_DESKTOP:-unknown}"
+
 print_header() {
   echo "============================================================"
   echo "  CMF Buds Desktop — Linux Setup & Diagnostics Helper"
-  echo "  Detected OS: ${PRETTY_NAME} (${DISTRO_ID})"
+  echo "  Detected OS: ${PRETTY_NAME} (${DISTRO_ID}) · DE: ${CURRENT_DE}"
   echo "============================================================"
   echo
 }
 
 check_environment() {
-  echo "[1/4] Checking Python, GTK4 & Libadwaita bindings..."
+  echo "[1/4] Checking Python, GTK4 & Libadwaita libraries..."
   if python3 -c "import gi; gi.require_version('Gtk', '4.0'); gi.require_version('Adw', '1'); from gi.repository import Gtk, Adw; print(f'  OK: GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()}, Libadwaita {Adw.get_major_version()}.{Adw.get_minor_version()}')" 2>/dev/null; then
     true
   else
-    echo "  MISSING: PyGObject GTK4/Libadwaita bindings are not installed yet."
+    echo "  MISSING: PyGObject GTK4/Libadwaita libraries are not installed yet."
   fi
 
   echo "[2/4] Checking BlueZ Bluetooth daemon..."
@@ -47,19 +49,14 @@ check_environment() {
     echo "  MISSING: bluez / bluetoothctl not found."
   fi
 
-  echo "[3/4] Checking GNOME System Tray (AppIndicator extension)..."
-  if [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]]; then
-    if command -v gnome-extensions >/dev/null 2>&1; then
-      if gnome-extensions list --enabled 2>/dev/null | grep -qiE "appindicator|ubuntu-appindicators"; then
-        echo "  OK: GNOME AppIndicator tray extension is enabled."
-      else
-        echo "  NOTE: Stock GNOME hides tray icons unless AppIndicator Support is enabled."
-        echo "        Enable it after installing:"
-        echo "        gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com"
-      fi
-    fi
+  echo "[3/4] Checking System Tray (StatusNotifierItem) support..."
+  if python3 -c "import gi; gi.require_version('Gio', '2.0'); from gi.repository import Gio; b=Gio.bus_get_sync(Gio.BusType.SESSION, None); r=b.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner', __import__('gi').repository.GLib.Variant('(s)', ('org.kde.StatusNotifierWatcher',)), None, 0, 1000, None); exit(0 if r.unpack()[0] else 1)" 2>/dev/null; then
+    echo "  OK: org.kde.StatusNotifierWatcher is active (${CURRENT_DE} tray ready)."
+  elif [[ "$CURRENT_DE" == *GNOME* ]]; then
+    echo "  NOTE: GNOME Shell hides tray icons unless an AppIndicator extension is enabled."
   else
-    echo "  INFO: Desktop is '${XDG_CURRENT_DESKTOP:-unknown}' (KDE/XFCE support StatusNotifierItem natively)."
+    echo "  INFO: No StatusNotifierWatcher detected on session D-Bus right now;"
+    echo "        closing the window will exit cleanly instead of hiding."
   fi
 
   echo "[4/4] Checking paired CMF / Nothing devices..."
@@ -77,17 +74,17 @@ check_environment() {
 }
 
 print_instructions() {
-  echo "--- Recommended Setup Instructions for ${PRETTY_NAME} ---"
-  if [[ "$DISTRO_ID" == "debian" || "$DISTRO_ID" == "ubuntu" || "$DISTRO_ID" == "pop" || "$DISTRO_ID" == "linuxmint" || "$DISTRO_LIKE" == *debian* || "$DISTRO_LIKE" == *ubuntu* ]]; then
+  echo "--- Setup Instructions for ${PRETTY_NAME} (${CURRENT_DE}) ---"
+  if [[ "$DISTRO_ID" == "debian" || "$DISTRO_ID" == "ubuntu" || "$DISTRO_ID" == "pop" || "$DISTRO_ID" == "linuxmint" || "$DISTRO_ID" == "cutefish" || "$DISTRO_LIKE" == *debian* || "$DISTRO_LIKE" == *ubuntu* ]]; then
     cat << 'EOF'
-Option A — Build & install native .deb package:
+Build & install native .deb package (DE-independent, zero GNOME deps):
   sudo apt update
-  sudo apt install -y dpkg-dev python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 bluez gnome-shell-extension-appindicator
+  sudo apt install -y dpkg-dev python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 bluez
   chmod +x packaging/deb/build-deb.sh
   ./packaging/deb/build-deb.sh 1.0.0
   sudo apt install -y ./cmf-buds-desktop_1.0.0_all.deb
 
-Option B — Or download the prebuilt .deb directly from GitHub Releases:
+Or install a downloaded .deb from GitHub Releases:
   sudo apt install -y ./cmf-buds-desktop_*_all.deb
 
 Run:
@@ -96,9 +93,8 @@ Run:
 EOF
   elif [[ "$DISTRO_ID" == "arch" || "$DISTRO_ID" == "endeavouros" || "$DISTRO_ID" == "manjaro" || "$DISTRO_LIKE" == *arch* ]]; then
     cat << 'EOF'
-Option A — Build & install native Arch package (PKGBUILD):
+Build & install native Arch package (PKGBUILD):
   sudo pacman -S --needed base-devel python python-gobject python-cairo gtk4 libadwaita bluez python-build python-installer python-setuptools python-wheel
-  (Optional GNOME Tray): sudo pacman -S --needed gnome-shell-extension-appindicator
   cd packaging/arch && makepkg -si
 
 Run:
@@ -108,7 +104,7 @@ EOF
   elif [[ "$DISTRO_ID" == "fedora" || "$DISTRO_LIKE" == *fedora* ]]; then
     cat << 'EOF'
 Install dependencies & run on Fedora:
-  sudo dnf install -y python3-gobject python3-cairo gtk4 libadwaita bluez gnome-shell-extension-appindicator
+  sudo dnf install -y python3-gobject python3-cairo gtk4 libadwaita bluez
   python3 -m cmf_buds_desktop --demo
 EOF
   else
@@ -121,24 +117,24 @@ EOF
 }
 
 install_interactive() {
-  if [[ "$DISTRO_ID" == "debian" || "$DISTRO_ID" == "ubuntu" || "$DISTRO_ID" == "pop" || "$DISTRO_ID" == "linuxmint" || "$DISTRO_LIKE" == *debian* || "$DISTRO_LIKE" == *ubuntu* ]]; then
-    echo "Installing dependencies and building .deb package..."
+  if [[ "$DISTRO_ID" == "debian" || "$DISTRO_ID" == "ubuntu" || "$DISTRO_ID" == "pop" || "$DISTRO_ID" == "linuxmint" || "$DISTRO_ID" == "cutefish" || "$DISTRO_LIKE" == *debian* || "$DISTRO_LIKE" == *ubuntu* ]]; then
+    echo "Installing DE-independent dependencies and building .deb package..."
     sudo apt-get update
     sudo apt-get install -y dpkg-dev python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 bluez
     chmod +x packaging/deb/build-deb.sh
     ./packaging/deb/build-deb.sh 1.0.0
     sudo apt-get install -y ./cmf-buds-desktop_1.0.0_all.deb
-    echo "Installed! Run 'cmf-buds-desktop' or launch from your app grid."
+    echo "Installed! Run 'cmf-buds-desktop' or launch from your app menu."
   elif [[ "$DISTRO_ID" == "arch" || "$DISTRO_ID" == "endeavouros" || "$DISTRO_ID" == "manjaro" || "$DISTRO_LIKE" == *arch* ]]; then
     echo "Installing Arch dependencies and building package via makepkg..."
     sudo pacman -S --needed base-devel python python-gobject python-cairo gtk4 libadwaita bluez python-build python-installer python-setuptools python-wheel
     (cd packaging/arch && makepkg -si)
-    echo "Installed! Run 'cmf-buds-desktop' or launch from your app grid."
+    echo "Installed! Run 'cmf-buds-desktop' or launch from your app menu."
   elif [[ "$DISTRO_ID" == "fedora" || "$DISTRO_LIKE" == *fedora* ]]; then
     sudo dnf install -y python3-gobject python3-cairo gtk4 libadwaita bluez
     echo "Dependencies installed! Run 'python3 -m cmf_buds_desktop'."
   else
-    echo "Automatic install is only configured for Debian/Ubuntu, Arch, and Fedora."
+    echo "Automatic install is only configured for Debian/Ubuntu/Cutefish, Arch, and Fedora."
     print_instructions
   fi
 }

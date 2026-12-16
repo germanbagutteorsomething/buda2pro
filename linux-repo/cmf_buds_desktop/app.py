@@ -1,4 +1,4 @@
-"""Adw.Application lifecycle, background tray persistence, and GActions."""
+"""Adw.Application lifecycle, smart background tray persistence, and GActions."""
 
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ from gi.repository import Adw, Gio, Gtk
 from . import __app_id__, __version__
 from .bluez import BluezBudsController
 from .protocol import BudsState
-from .tray import GnomeTrayService
+from .tray import SystemTrayService
 from .window import CmfMainWindow
 
 
 class CmfBudsApplication(Adw.Application):
-    """Main Libadwaita application supporting close-to-tray background mode."""
+    """Main Libadwaita application supporting DE-independent close-to-tray mode."""
 
     def __init__(self, start_in_background: bool = False, demo: bool = False) -> None:
         super().__init__(
@@ -28,8 +28,9 @@ class CmfBudsApplication(Adw.Application):
         self._start_in_background = start_in_background
         self._demo = demo
         self._window: Optional[CmfMainWindow] = None
+        self._holding = False
         self.controller = BluezBudsController(self._on_state_changed)
-        self.tray = GnomeTrayService(
+        self.tray = SystemTrayService(
             on_show_window=self.present_main_window,
             on_set_anc=self.controller.set_anc_mode,
             on_toggle_ultra_bass=lambda: self.controller.set_ultra_bass(
@@ -45,8 +46,10 @@ class CmfBudsApplication(Adw.Application):
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         self._register_actions()
-        self.hold()  # Keep app alive in GNOME tray when window is closed
         self.tray.start()
+        if self.tray.has_watcher() or self._start_in_background:
+            self.hold()
+            self._holding = True
         self.controller.start(demo=self._demo)
 
     def do_activate(self) -> None:
@@ -58,7 +61,8 @@ class CmfBudsApplication(Adw.Application):
     def present_main_window(self) -> None:
         if self._window is None:
             self._window = CmfMainWindow(self, self.controller)
-            self._window.set_hide_on_close(True)
+            # Only minimize to tray when a StatusNotifierWatcher host (Cutefish, KDE, XFCE, etc.) is active
+            self._window.set_hide_on_close(self.tray.has_watcher())
         self._window.present()
 
     def _on_state_changed(self, state: BudsState) -> None:
@@ -93,15 +97,17 @@ class CmfBudsApplication(Adw.Application):
             developer_name="Open Source Community",
             version=__version__,
             comments=(
-                "Native GTK4 & Libadwaita controller for CMF Buds 2 with GNOME "
-                "StatusNotifierItem tray integration over BlueZ RFCOMM."
+                "Desktop-independent GTK4 & Libadwaita controller for CMF Buds 2 "
+                "with StatusNotifierItem system tray integration over BlueZ RFCOMM."
             ),
             license_type=Gtk.License.GPL_3_0,
-            website="https://github.com/your-username/cmf-buds-desktop",
+            website="https://github.com/germanbagutteorsomething/buda2pro",
         )
         about.present()
 
     def quit_application(self) -> None:
         self.controller.stop()
-        self.release()
+        if self._holding:
+            self._holding = False
+            self.release()
         self.quit()

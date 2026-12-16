@@ -3,7 +3,7 @@
   <schema id="io.github.cmfbuds.Controller" path="/io/github/cmfbuds/Controller/">
     <key name="start-in-background" type="b">
       <default>false</default>
-      <summary>Start minimized to the GNOME system tray</summary>
+      <summary>Start minimized to the system tray</summary>
     </key>
     <key name="last-mac-address" type="s">
       <default>""</default>

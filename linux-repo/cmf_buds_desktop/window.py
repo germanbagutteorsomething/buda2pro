@@ -519,7 +519,7 @@ class CmfMainWindow(Adw.ApplicationWindow):
             else:
                 self.device_row.set_title("No CMF Buds Connected")
                 self.device_row.set_subtitle(
-                    "Pair via GNOME Bluetooth settings or click Preview Demo"
+                    "Pair via Bluetooth settings or click Preview Demo"
                 )
                 self.demo_btn.set_visible(True)
 

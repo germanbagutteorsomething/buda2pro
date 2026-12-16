@@ -383,10 +383,10 @@ export const SimulatorView: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-800">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-            Libadwaita Desktop & GNOME Tray Simulator
+            Libadwaita Desktop & System Tray Simulator
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Interactive preview of the GTK4 window, pure D-Bus StatusNotifierItem menu, and live RFCOMM wire frames.
+            Interactive preview of the GTK4 window, DE-independent D-Bus StatusNotifierItem tray (Cutefish, KDE, XFCE), and live RFCOMM wire frames.
           </p>
         </div>
 
@@ -396,7 +396,7 @@ export const SimulatorView: React.FC<{
             onClick={() => setTrayOpen((v) => !v)}
             className="px-3 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap shrink-0"
           >
-            {trayOpen ? "Close Tray Menu" : "Inspect GNOME Tray"}
+            {trayOpen ? "Close Tray Menu" : "Inspect System Tray"}
           </button>
           <button
             type="button"
@@ -523,7 +523,7 @@ export const SimulatorView: React.FC<{
             {!windowVisible ? (
               <div className="py-20 text-center space-y-3">
                 <p className="text-sm text-neutral-600 dark:text-neutral-300">
-                  Window hidden to the GNOME System Tray (`hide-on-close`).
+                  Window hidden to the System Tray (`hide-on-close`).
                 </p>
                 <button
                   type="button"
@@ -585,7 +585,7 @@ export const SimulatorView: React.FC<{
                     type="button"
                     onClick={() => setWindowVisible(false)}
                     className="w-6 h-6 rounded-full bg-neutral-300/80 dark:bg-neutral-600/80 hover:bg-neutral-400 dark:hover:bg-neutral-500 flex items-center justify-center text-neutral-700 dark:text-neutral-100 text-xs transition-colors"
-                    title="Close to GNOME Tray"
+                    title="Close to System Tray"
                   >
                     ×
                   </button>

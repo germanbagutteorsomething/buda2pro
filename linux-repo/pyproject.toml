@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cmf-buds-desktop"
 version = "1.0.0"
-description = "GTK4 + Libadwaita controller for CMF Buds 2 with GNOME tray integration"
+description = "Desktop-independent GTK4 + Libadwaita controller for CMF Buds 2"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }

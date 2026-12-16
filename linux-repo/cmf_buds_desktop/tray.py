@@ -1,9 +1,8 @@
-"""Pure Gio.DBus StatusNotifierItem + DBusMenu GNOME tray integration.
+"""Desktop-independent Gio.DBus StatusNotifierItem + DBusMenu tray service.
 
-GTK4 processes cannot load libayatana-appindicator3 (which links GTK3).
-Implementing org.kde.StatusNotifierItem and com.canonical.dbusmenu directly
-over Gio.DBusConnection gives native tray support for GNOME AppIndicator
-Shell Extension, KDE Plasma, and XFCE without any GTK3 conflict.
+Implements org.kde.StatusNotifierItem and com.canonical.dbusmenu directly over
+Gio.DBusConnection so it works on Cutefish, KDE Plasma, XFCE, LXQt, Waybar,
+and GNOME (with AppIndicator) without GTK3 dependencies or DE lock-in.
 """
 
 from __future__ import annotations
@@ -29,6 +28,7 @@ SNI_XML = """
     <property name="Title" type="s" access="read"/>
     <property name="Status" type="s" access="read"/>
     <property name="IconName" type="s" access="read"/>
+    <property name="IconThemePath" type="s" access="read"/>
     <property name="Menu" type="o" access="read"/>
     <property name="ItemIsMenu" type="b" access="read"/>
     <property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
@@ -81,8 +81,8 @@ DBUSMENU_XML = """
 """
 
 
-class GnomeTrayService:
-    """Exports StatusNotifierItem + DBusMenu onto the session bus."""
+class SystemTrayService:
+    """Exports StatusNotifierItem + DBusMenu onto the session D-Bus."""
 
     SNI_PATH = "/StatusNotifierItem"
     MENU_PATH = "/StatusNotifierMenu"
@@ -105,6 +105,25 @@ class GnomeTrayService:
         self._revision = 1
         self._state = BudsState()
         self._reg_ids: list[int] = []
+
+    def has_watcher(self) -> bool:
+        """Return True if a StatusNotifierWatcher host (Cutefish, KDE, XFCE, Waybar, etc.) is active."""
+        try:
+            bus = self._bus or Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            res = bus.call_sync(
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "NameHasOwner",
+                GLib.Variant("(s)", ("org.kde.StatusNotifierWatcher",)),
+                GLib.VariantType("(b)"),
+                Gio.DBusCallFlags.NONE,
+                1000,
+                None,
+            )
+            return bool(res.unpack()[0])
+        except Exception:
+            return False
 
     def start(self) -> None:
         try:
@@ -200,12 +219,13 @@ class GnomeTrayService:
             "Id": GLib.Variant("s", "cmf-buds-desktop"),
             "Title": GLib.Variant("s", f"{title} — {body}"),
             "Status": GLib.Variant("s", "Active"),
-            "IconName": GLib.Variant("s", "cmf-buds-tray-symbolic"),
+            "IconName": GLib.Variant("s", "audio-headphones"),
+            "IconThemePath": GLib.Variant("s", "/usr/share/icons/hicolor"),
             "Menu": GLib.Variant("o", self.MENU_PATH),
             "ItemIsMenu": GLib.Variant("b", False),
             "ToolTip": GLib.Variant(
                 "(sa(iiay)ss)",
-                ("cmf-buds-tray-symbolic", [], title, body),
+                ("audio-headphones", [], title, body),
             ),
         }
         return mapping.get(prop_name)

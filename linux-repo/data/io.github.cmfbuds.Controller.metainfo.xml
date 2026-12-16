@@ -7,8 +7,9 @@
   <summary>Native Libadwaita controller for CMF Buds 2 on Linux</summary>
   <description>
     <p>
-      Control your CMF Buds 2 directly from GNOME and Linux desktops using a clean
-      GTK4 and Libadwaita interface with native StatusNotifierItem system tray integration.
+      Control your CMF Buds 2 from any Linux desktop environment (Cutefish, KDE Plasma,
+      XFCE, LXQt, Sway/Waybar, or GNOME) using a clean GTK4 and Libadwaita interface
+      with StatusNotifierItem system tray integration.
     </p>
     <ul>
       <li>Live battery monitoring for left earbud, right earbud, and charging case</li>

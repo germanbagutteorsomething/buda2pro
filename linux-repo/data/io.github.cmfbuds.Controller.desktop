@@ -9,4 +9,3 @@ Type=Application
 Categories=AudioVideo;Audio;Settings;GTK;
 Keywords=CMF;Nothing;Buds;Bluetooth;ANC;Equalizer;Headphones;
 StartupNotify=true
-X-GNOME-UsesNotifications=true

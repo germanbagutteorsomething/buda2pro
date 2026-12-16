@@ -23,7 +23,7 @@ git init
 git add .
 git commit -m "Initial CMF Buds Desktop GTK4/Libadwaita release"
 git branch -M main
-git remote add origin https://github.com/<your-username>/cmf-buds-desktop.git
+git remote add origin https://github.com/germanbagutteorsomething/buda2pro.git
 git push -u origin main
 
 git tag v1.0.0

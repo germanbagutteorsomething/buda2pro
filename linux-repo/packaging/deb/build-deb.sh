@@ -45,7 +45,7 @@ install -m 0644 data/icons/hicolor/scalable/status/cmf-buds-tray-symbolic.svg \
   "${BUILD_ROOT}/usr/share/icons/hicolor/scalable/status/"
 install -m 0644 LICENSE "${BUILD_ROOT}/usr/share/doc/${PKG_NAME}/copyright"
 
-# 3. DEBIAN control metadata
+# 3. DEBIAN control metadata (strictly DE-independent — never pulls in GNOME Shell)
 cat > "${BUILD_ROOT}/DEBIAN/control" << EOF
 Package: ${PKG_NAME}
 Version: ${VERSION}
@@ -54,12 +54,12 @@ Priority: optional
 Architecture: all
 Maintainer: CMF Buds Desktop Contributors <noreply@github.com>
 Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.2), bluez
-Recommends: gnome-shell-extension-appindicator
-Description: GTK4 and Libadwaita controller for CMF Buds 2
+Description: Desktop-independent GTK4 and Libadwaita controller for CMF Buds 2
  Native Linux companion application for CMF Buds 2 built with GTK4 and
  Libadwaita, featuring live battery gauges, 48 dB Hybrid ANC switching,
  Dirac Opteo EQ presets, Ultra Bass levels 1-5, Spatial Audio, touch gesture
- remapping, and GNOME StatusNotifierItem system tray integration.
+ remapping, and desktop-independent StatusNotifierItem system tray support
+ (Cutefish, KDE Plasma, XFCE, LXQt, Waybar, and GNOME).
 EOF
 
 cat > "${BUILD_ROOT}/DEBIAN/postinst" << 'EOF'

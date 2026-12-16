@@ -50,7 +50,7 @@ export const ResearchView: React.FC = () => {
           Linux Ecosystem Research & Architecture Decisions
         </h1>
         <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 max-w-3xl">
-          How existing open-source Libadwaita clients reverse-engineered the Nothing/CMF protocol, and how this repository solves GNOME tray integration and AppImage packaging.
+          How existing open-source Libadwaita clients reverse-engineered the Nothing/CMF protocol, and how this repository solves desktop-independent tray integration and packaging.
         </p>
       </div>
 
@@ -95,13 +95,13 @@ export const ResearchView: React.FC = () => {
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1E1E20] p-5 space-y-3">
           <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            02. Solving GNOME Tray in GTK4 (No GTK3 Conflict)
+            02. DE-Independent System Tray in GTK4 (Cutefish, KDE, XFCE, GNOME)
           </h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            Traditional Linux tray libraries like <code className="font-mono text-xs">libayatana-appindicator3</code> link against GTK3 and immediately crash inside a GTK4 / Libadwaita process.
+            Traditional Linux tray libraries like <code className="font-mono text-xs">libayatana-appindicator3</code> link against GTK3 and crash inside a GTK4 / Libadwaita process, while GNOME extension dependencies pull in <code className="font-mono text-xs">gnome-shell</code> on non-GNOME desktops like Cutefish.
           </p>
           <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            Our tray module (<code className="font-mono text-xs">cmf_buds_desktop/tray.py</code>) implements <code className="font-mono text-xs">org.kde.StatusNotifierItem</code> and <code className="font-mono text-xs">com.canonical.dbusmenu</code> directly over <code className="font-mono text-xs">Gio.DBusConnection</code>. Combined with <code className="font-mono text-xs">set_hide_on_close(True)</code> and <code className="font-mono text-xs">app.hold()</code>, closing the window minimizes cleanly to GNOME’s AppIndicator top bar.
+            Our tray module (<code className="font-mono text-xs">cmf_buds_desktop/tray.py</code>) implements <code className="font-mono text-xs">org.kde.StatusNotifierItem</code> and <code className="font-mono text-xs">com.canonical.dbusmenu</code> directly over <code className="font-mono text-xs">Gio.DBusConnection</code> with zero DE packages. It checks <code className="font-mono text-xs">NameHasOwner("org.kde.StatusNotifierWatcher")</code> so Cutefish, KDE, XFCE, and Waybar get tray minimization while tray-less desktops exit cleanly on close.
           </p>
         </div>
 

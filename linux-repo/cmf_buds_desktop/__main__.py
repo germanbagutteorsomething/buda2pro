@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--background",
         action="store_true",
-        help="Start minimized to the GNOME system tray",
+        help="Start minimized to the system tray",
     )
     parser.add_argument(
         "--demo",

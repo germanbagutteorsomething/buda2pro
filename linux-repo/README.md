@@ -1,6 +1,6 @@
 # CMF Buds Desktop (Linux · GTK4 / Libadwaita)
 
-A native Linux desktop companion for **CMF Buds 2** built with **GTK4**, **Libadwaita**, **BlueZ RFCOMM**, and **pure D-Bus GNOME Tray (`StatusNotifierItem`)** integration. Supports **Debian 12 (Bookworm)**, **Debian 13 (Trixie)**, **Ubuntu 22.04/24.04**, **Arch Linux**, and **Fedora** with native `.deb` and Arch `PKGBUILD` releases via **GitHub Actions**.
+A desktop-independent Linux companion app for **CMF Buds 2** built with **GTK4**, **Libadwaita**, **BlueZ RFCOMM**, and **pure D-Bus `StatusNotifierItem` system tray** integration. Works natively on **Cutefish**, **KDE Plasma**, **XFCE**, **LXQt**, **Sway/Waybar**, and **GNOME** without pulling in extra desktop environments. Supports **Debian 12 (Bookworm)**, **Debian 13 (Trixie)**, **Ubuntu 22.04/24.04**, **Arch Linux**, and **Fedora**.
 
 ## Features
 
@@ -10,11 +10,11 @@ A native Linux desktop companion for **CMF Buds 2** built with **GTK4**, **Libad
 - **Spatial Audio & Low Latency:** Toggle 360° Spatial Audio and Gaming Low Latency mode.
 - **Touch Gesture Remapping:** Independently configure Left & Right *Double Tap*, *Triple Tap*, *Tap & Hold*, and *Double Tap & Hold*.
 - **Device & Multipoint:** In-Ear Detection, Dual Connection toggle, and *Find My Earbuds* Left/Right chime.
-- **GNOME System Tray (`StatusNotifierItem`):** Pure `Gio.DBusConnection` implementation (`org.kde.StatusNotifierItem` + `com.canonical.dbusmenu`) with zero GTK3 conflicts.
+- **Desktop-Independent System Tray (`StatusNotifierItem`):** Pure `Gio.DBusConnection` implementation (`org.kde.StatusNotifierItem` + `com.canonical.dbusmenu`) with zero GTK3 or GNOME dependencies. Works out of the box on Cutefish Statusbar, KDE Plasma, XFCE, and Waybar; if no tray watcher is running, closing the window exits cleanly instead of hiding invisibly.
 
 ## Quick Setup Helper Script (Recommended)
 
-Run the interactive helper script to inspect your distro, check BlueZ & GNOME Tray readiness, print exact instructions, or install automatically:
+Run the interactive helper script to inspect your distro, check BlueZ & `StatusNotifierWatcher` readiness, print exact instructions, or install automatically:
 ```bash
 chmod +x scripts/setup-helper.sh
 ./scripts/setup-helper.sh
@@ -22,12 +22,14 @@ chmod +x scripts/setup-helper.sh
 
 ## Installation by Distribution
 
-### Debian 12 (Bookworm) / Debian 13 (Trixie) / Ubuntu 22.04–24.04
-Download `cmf-buds-desktop_*_all.deb` from **GitHub Releases** and install with `apt`:
+### Debian 12 / Debian 13 / Cutefish / Ubuntu
+Download `cmf-buds-desktop_*_all.deb` from **GitHub Releases** (or Actions artifacts) and install with `apt`:
 ```bash
 sudo apt update
 sudo apt install -y ./cmf-buds-desktop_*_all.deb
 ```
+*(Strict zero-GNOME dependencies: only `python3`, `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`, and `bluez`.)*
+
 Or build the `.deb` locally from source:
 ```bash
 sudo apt install -y dpkg-dev python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 bluez
@@ -40,17 +42,12 @@ sudo apt install -y ./cmf-buds-desktop_1.0.0_all.deb
 sudo pacman -S --needed base-devel python python-gobject python-cairo gtk4 libadwaita bluez python-build python-installer python-setuptools python-wheel
 cd packaging/arch && makepkg -si
 ```
-*Note: The BlueZ driver uses `org.bluez.ProfileManager1` D-Bus FD handoff first, so it works natively on Arch Linux without needing deprecated `sdptool`.*
 
 ### Fedora
 ```bash
-sudo dnf install -y python3-gobject python3-cairo gtk4 libadwaita bluez gnome-shell-extension-appindicator
+sudo dnf install -y python3-gobject python3-cairo gtk4 libadwaita bluez
 python3 -m cmf_buds_desktop --demo
 ```
-
-## GNOME Tray Support
-
-Because GTK4 cannot load `libayatana-appindicator3` (which links GTK3), this app implements `org.kde.StatusNotifierItem` and `com.canonical.dbusmenu` directly over `Gio.DBusConnection`. On GNOME Shell, enable **AppIndicator and KStatusNotifierItem Support** (`gnome-shell-extension-appindicator`). Closing the window hides it to the tray (`--background` starts minimized).
 
 ## Syncing to GitHub & Automated Releases
 
