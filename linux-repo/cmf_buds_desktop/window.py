@@ -341,9 +341,10 @@ class CmfMainWindow(Adw.ApplicationWindow):
             seg_box.append(btn)
             self._anc_buttons[mode] = btn
 
-        anc_seg_row = Adw.ActionRow()
-        anc_seg_row.set_child(seg_box)
-        anc_group.add(anc_seg_row)
+        anc_seg_card = Adw.Bin()
+        anc_seg_card.add_css_class("card")
+        anc_seg_card.set_child(seg_box)
+        anc_group.add(anc_seg_card)
 
         self.anc_strength_row = Adw.ComboRow(
             title="ANC Depth Level",
@@ -571,9 +572,8 @@ class CmfMainWindow(Adw.ApplicationWindow):
             self._syncing = False
 
     def _on_reconnect_clicked(self, _btn: Gtk.Button) -> None:
-        ok = self.controller.scan_and_connect()
-        msg = "Connected to CMF Buds 2" if ok else "No paired CMF Buds found on BlueZ"
-        self.toast_overlay.add_toast(Adw.Toast.new(msg))
+        self.controller.scan_and_connect(async_connect=True)
+        self.toast_overlay.add_toast(Adw.Toast.new("Scanning BlueZ for CMF Buds..."))
 
     def _on_anc_toggled(self, btn: Gtk.ToggleButton, mode: AncMode) -> None:
         if not self._syncing and btn.get_active():

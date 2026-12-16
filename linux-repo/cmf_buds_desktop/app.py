@@ -1,14 +1,16 @@
-"""Adw.Application lifecycle, smart background tray persistence, and GActions."""
+"""Adw.Application lifecycle, immediate window presentation, and tray persistence."""
 
 from __future__ import annotations
 
+import logging
+import traceback
 from typing import Optional
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from . import __app_id__, __version__
 from .bluez import BluezBudsController
@@ -16,9 +18,11 @@ from .protocol import BudsState
 from .tray import SystemTrayService
 from .window import CmfMainWindow
 
+log = logging.getLogger(__name__)
+
 
 class CmfBudsApplication(Adw.Application):
-    """Main Libadwaita application supporting DE-independent close-to-tray mode."""
+    """Main Libadwaita application supporting immediate launch with or without buds."""
 
     def __init__(self, start_in_background: bool = False, demo: bool = False) -> None:
         super().__init__(
@@ -29,6 +33,7 @@ class CmfBudsApplication(Adw.Application):
         self._demo = demo
         self._window: Optional[CmfMainWindow] = None
         self._holding = False
+        self._controller_started = False
         self.controller = BluezBudsController(self._on_state_changed)
         self.tray = SystemTrayService(
             on_show_window=self.present_main_window,
@@ -47,10 +52,25 @@ class CmfBudsApplication(Adw.Application):
         Adw.Application.do_startup(self)
         self._register_actions()
         self.tray.start()
-        if self.tray.has_watcher() or self._start_in_background:
+        if self._start_in_background and self.tray.has_watcher():
+            self._ensure_hold()
+        GLib.idle_add(self._start_controller_async)
+
+    def _start_controller_async(self) -> bool:
+        if not self._controller_started:
+            self._controller_started = True
+            self.controller.start(demo=self._demo)
+        return False
+
+    def _ensure_hold(self) -> None:
+        if not self._holding:
             self.hold()
             self._holding = True
-        self.controller.start(demo=self._demo)
+
+    def _release_hold(self) -> None:
+        if self._holding:
+            self._holding = False
+            self.release()
 
     def do_activate(self) -> None:
         if self._start_in_background:
@@ -59,11 +79,24 @@ class CmfBudsApplication(Adw.Application):
         self.present_main_window()
 
     def present_main_window(self) -> None:
-        if self._window is None:
-            self._window = CmfMainWindow(self, self.controller)
-            # Only minimize to tray when a StatusNotifierWatcher host (Cutefish, KDE, XFCE, etc.) is active
-            self._window.set_hide_on_close(self.tray.has_watcher())
-        self._window.present()
+        try:
+            if self._window is None:
+                self._window = CmfMainWindow(self, self.controller)
+                self._window.connect("close-request", self._on_window_close_request)
+            self._window.set_visible(True)
+            self._window.present()
+        except Exception:
+            log.error("Failed to open CMF Buds window:\n%s", traceback.format_exc())
+            self.quit_application()
+
+    def _on_window_close_request(self, win: Gtk.Window) -> bool:
+        # Only hide to system tray if a StatusNotifierWatcher host is active
+        if self.tray.has_watcher():
+            self._ensure_hold()
+            win.set_visible(False)
+            return True
+        self._release_hold()
+        return False
 
     def _on_state_changed(self, state: BudsState) -> None:
         self.tray.update_state(state)
@@ -107,7 +140,5 @@ class CmfBudsApplication(Adw.Application):
 
     def quit_application(self) -> None:
         self.controller.stop()
-        if self._holding:
-            self._holding = False
-            self.release()
+        self._release_hold()
         self.quit()
