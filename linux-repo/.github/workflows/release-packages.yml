@@ -145,7 +145,8 @@ jobs:
 
       - name: Install Arch package & smoke-test under Xvfb
         run: |
-          pacman -U --noconfirm packaging/arch/cmf-buds-desktop-*.pkg.tar.*
+          PKG_FILE=$(find packaging/arch -maxdepth 1 -name 'cmf-buds-desktop-*.pkg.tar.*' ! -name '*.sha256' | head -n 1)
+          pacman -U --noconfirm "$PKG_FILE"
           cmf-buds-desktop --version
           timeout 4s xvfb-run -a cmf-buds-desktop --demo || test $? -eq 124
 
